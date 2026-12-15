@@ -1,0 +1,6 @@
+{
+  "name": "Kerala Obituary & Funeral Services Portal",
+  "description": "Dignified trilingual obituary directory, verified digital memorials, live rites streaming, funeral services, and 24x7 NRI emergency coordination across all 14 districts of Kerala.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

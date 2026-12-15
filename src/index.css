@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #FAF9F6;
+  --color-ivory-deep: #F3EFE6;
+  --color-slate-ink: #1E293B;
+  --color-slate-muted: #475569;
+  --color-gold: #B0893E;
+  --color-gold-dark: #8E6D2F;
+  --color-verified: #15803D;
+
+  --font-serif: "Cormorant Garamond", "Noto Sans Malayalam", "Noto Sans Devanagari", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Malayalam", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FAF9F6;
+    color: #1E293B;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: #B0893E;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #B0893E;
+    outline-offset: 2px;
+  }
+}
+
+.lang-ml {
+  line-height: 1.75;
+}
+
+.lang-hi {
+  line-height: 1.7;
+}
+
+@keyframes gentleFade {
+  0% {
+    opacity: 0.94;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.015);
+  }
+  100% {
+    opacity: 0.94;
+    transform: scale(1);
+  }
+}
+
+.status-gentle-motion {
+  animation: gentleFade 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-gentle-motion {
+    animation: none;
+  }
+}
