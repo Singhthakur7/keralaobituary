@@ -107,7 +107,76 @@ export interface ObituaryRecord {
   tributes: TributeEntry[];
   attendanceRegister: AttendanceEntry[];
   remembranceDate: string;
-  status: 'verified' | 'pending' | 'takedown_requested';
+  status: 'verified' | 'pending' | 'correction_requested' | 'rejected' | 'takedown_requested';
+  referenceId?: string;
+  submittedByRole?: UserRole;
+  submittedByAgencyId?: string;
+  submittedByUserId?: string;
+  verification?: VerificationPacket;
+}
+
+export type UserRole = 'super_admin' | 'agency' | 'family';
+
+export interface DemoUser {
+  id: string;
+  role: UserRole;
+  name: string;
+  email: string;
+  phone: string;
+  agencyId?: string;
+  district?: DistrictId;
+}
+
+export type KycIdType = 'Masked Aadhaar' | 'Driving License' | 'Voter ID';
+
+export type DeathProofType =
+  | 'Hospital Death / Discharge Summary'
+  | 'Ward Member / Panchayat Attestation'
+  | 'Parish Priest / Temple / Mahallu Letter'
+  | 'K-SMART / Civil Registration Receipt';
+
+export interface VerificationPacket {
+  referenceId: string;
+  submittedAt: string;
+  // Layer 1: Submitter KYC & Live Selfie
+  submitterName: string;
+  submitterRelation: string;
+  kycIdType: KycIdType;
+  kycDocFileName: string;
+  kycDocPreviewUrl?: string;
+  liveSelfieDataUrl?: string;
+  kycCaptured: boolean;
+  // Layer 2: Dual Mobile OTP & Digital Footprint
+  submitterMobile: string;
+  submitterOtpVerified: boolean;
+  primaryFamilyMobile: string;
+  primaryFamilyOtpVerified: boolean;
+  digitalFootprint: {
+    ipAddress: string;
+    deviceId: string;
+    gpsCoords: string;
+    capturedAt: string;
+  };
+  // Layer 3: Admin-Only Official Death Proof
+  deathProofType: DeathProofType;
+  deathProofFileName: string;
+  deathProofPreviewUrl?: string;
+  deathProofUploaded: boolean;
+  // Layer 4: Family Consent Link
+  familyConsentToken: string;
+  familyConsentContactName: string;
+  familyConsentStatus: 'Pending' | 'Approved';
+  familyConsentApprovedAt?: string;
+  // Layer 5: Agency / District Scope
+  agencyJurisdictionChecked: boolean;
+  agencyNameIfApplicable?: string;
+  // Layer 6: Super Admin Direct Call & Decision
+  directCallDone: boolean;
+  directCallNotes?: string;
+  directCallVerifiedBy?: string;
+  directCallAt?: string;
+  adminDecisionNotes?: string;
+  approvedAt?: string;
 }
 
 export interface FuneralAgency {
@@ -124,6 +193,14 @@ export interface FuneralAgency {
   whatsapp: string;
   description: string;
   responseTime: string;
+  // Prompt 2 Jurisdiction & KYC fields (optional so Prompt 1 seed data stays untouched)
+  allowedDistricts?: DistrictId[];
+  approvalStatus?: 'approved' | 'pending' | 'rejected';
+  gstin?: string;
+  kycLicenseRef?: string;
+  ownerName?: string;
+  activePlanId?: string;
+  planExpiresAt?: string;
 }
 
 export interface ServiceBooking {
@@ -138,7 +215,7 @@ export interface ServiceBooking {
   preferredTime: string;
   notes: string;
   createdAt: string;
-  status: 'Confirmed' | 'Pending';
+  status: 'Confirmed' | 'Pending' | 'Accepted' | 'Rejected' | 'Completed';
 }
 
 export interface NriCoordinationRequest {
@@ -188,5 +265,60 @@ export interface ModerationReport {
   relationshipOrRole: string;
   reason: string;
   createdAt: string;
-  status: 'Logged for Review';
+  status: 'Logged for Review' | 'Unpublished & Resolved' | 'Dismissed (Verified Safe)';
+  resolvedAt?: string;
+  resolvedBy?: string;
 }
+
+export interface MembershipPlan {
+  id: string;
+  name: string;
+  durationLabel: string;
+  maxDistricts: number;
+  basePriceInr: number;
+  discountPercent: number;
+  isTrial?: boolean;
+  features: string[];
+}
+
+export interface GstInvoice {
+  id: string;
+  invoiceNumber: string;
+  agencyId: string;
+  agencyName: string;
+  agencyGstin: string;
+  planName: string;
+  paymentGateway: 'Razorpay' | 'Cashfree' | 'Early-Bird Trial';
+  paymentRef: string;
+  subtotalInr: number;
+  cgstInr: number;
+  sgstInr: number;
+  totalInr: number;
+  issuedAt: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actorName: string;
+  actorRole: UserRole | 'public';
+  action: string;
+  target: string;
+  details: string;
+}
+
+export interface CustomGeographyEntry {
+  id: string;
+  district: DistrictId;
+  taluk: string;
+  localBody: string;
+  institutionName: string;
+  addedAt: string;
+}
+
+export interface NewspaperCommissionConfig {
+  newspaper: NewspaperAdRequest['newspaper'];
+  commissionPercent: number;
+  deskEmail: string;
+}
+
