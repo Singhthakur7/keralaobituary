@@ -8,7 +8,7 @@ import { DistrictId } from '../types/portal';
 import { ObituaryCard } from '../components/ObituaryCard';
 
 export const HomePage: React.FC = () => {
-  const { obituaries, language, t } = usePortal();
+  const { obituaries, language, t, getSiteMediaUrl, adminConfig } = usePortal();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
@@ -42,7 +42,8 @@ export const HomePage: React.FC = () => {
     navigate(`/obituaries?district=${id}`);
   };
 
-  const latestObituaries = obituaries.slice(0, 6);
+  const latestObituaries = obituaries.slice(0, 8);
+  const heroBannerUrl = getSiteMediaUrl('hero_backwaters_banner', HERO_BACKWATERS_IMAGE);
 
   return (
     <div>
@@ -56,11 +57,11 @@ export const HomePage: React.FC = () => {
           </div>
           <div className="flex items-center gap-4">
             <a
-              href="tel:+914812560108"
+              href={`tel:${adminConfig.helplinePhone.replace(/\s+/g, '')}`}
               className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-[#E5C88B] transition-colors tabular-nums whitespace-nowrap"
             >
               <Phone className="w-3.5 h-3.5 text-[#E5C88B]" />
-              <span>{t.helpline.callNow}</span>
+              <span>{adminConfig.helplinePhone || t.helpline.callNow}</span>
             </a>
             <Link
               to="/nri-emergency"
@@ -77,7 +78,7 @@ export const HomePage: React.FC = () => {
       <section className="relative overflow-hidden bg-[#1E293B]">
         <div className="absolute inset-0">
           <img
-            src={HERO_BACKWATERS_IMAGE}
+            src={heroBannerUrl}
             alt="Serene dawn over Kerala backwaters in Kottayam"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center opacity-55"

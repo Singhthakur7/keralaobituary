@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { PortalProvider, usePortal } from './context/PortalContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -24,6 +24,21 @@ const ScrollToTop: React.FC = () => {
   return null;
 };
 
+const HashSecretRouteHandler: React.FC = () => {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const checkHash = () => {
+      if (window.location.hash.startsWith('#/super-admin-console')) {
+        navigate('/super-admin-console', { replace: true });
+      }
+    };
+    checkHash();
+    window.addEventListener('hashchange', checkHash);
+    return () => window.removeEventListener('hashchange', checkHash);
+  }, [navigate]);
+  return null;
+};
+
 const AppShell: React.FC = () => {
   const { language } = usePortal();
   const langClass = language === 'ml' ? 'lang-ml' : language === 'hi' ? 'lang-hi' : '';
@@ -31,6 +46,7 @@ const AppShell: React.FC = () => {
   return (
     <div className={`min-h-screen flex flex-col bg-[#FAF9F6] text-[#1E293B] ${langClass}`}>
       <ScrollToTop />
+      <HashSecretRouteHandler />
       <Navbar />
       <main className="flex-1">
         <Routes>
@@ -43,14 +59,16 @@ const AppShell: React.FC = () => {
           <Route path="/funeral-services" element={<FuneralServicesPage />} />
           <Route path="/nri-emergency" element={<NriEmergencyPage />} />
 
-          {/* Prompt 2: 7-Layer Verification Wizard, Tracker, Consent & 3-Tier Dashboards */}
+          {/* Prompt 2 & 3: 7-Layer Verification Wizard, Tracker, Consent, Agency & Family Dashboards */}
           <Route path="/submit-obituary" element={<SubmitObituaryWizardPage />} />
           <Route path="/verification" element={<VerificationTrackerPage />} />
           <Route path="/consent/:refId" element={<FamilyConsentPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/agency" element={<AgencyDashboardPage />} />
           <Route path="/account" element={<AccountDashboardPage />} />
+
+          {/* 100% Hidden Super Admin Operations Console (Zero public links anywhere) */}
+          <Route path="/super-admin-console" element={<AdminDashboardPage />} />
 
           {/* Graceful fallback */}
           <Route path="*" element={<HomePage />} />

@@ -136,11 +136,11 @@ export const Navbar: React.FC = () => {
               {t.nav.agency}
             </Link>
             <Link
-              to="/admin"
+              to="/verification"
               onClick={() => setMobileOpen(false)}
               className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-[#1E293B] bg-[#FAF9F6] rounded-md text-center"
             >
-              {t.nav.admin}
+              Track Verification
             </Link>
           </div>
         </div>

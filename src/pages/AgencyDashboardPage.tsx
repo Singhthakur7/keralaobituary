@@ -15,6 +15,7 @@ import { usePortal } from '../context/PortalContext';
 import { KERALA_DISTRICTS, getDistrictName } from '../data/keralaLocations';
 import { DistrictId, FaithTradition, GstInvoice, MembershipPlan, ObituaryRecord } from '../types/portal';
 import { GstInvoiceModal } from '../components/GstInvoiceModal';
+import { uploadToCloudinary } from '../utils/cloudinary';
 
 type AgencyTab = 'profile_availability' | 'bookings' | 'post_obituary' | 'membership';
 
@@ -23,6 +24,7 @@ export const AgencyDashboardPage: React.FC = () => {
     currentUser,
     loginAsRole,
     agencies,
+    allAgencies,
     bookings,
     membershipPlans,
     gstInvoices,
@@ -48,7 +50,10 @@ export const AgencyDashboardPage: React.FC = () => {
   const [obTaluk, setObTaluk] = useState('Kottayam');
   const [obInstitution, setObInstitution] = useState('Local Parish / Temple / Mahallu');
   const [obFamilyMobile, setObFamilyMobile] = useState('+91 98470 55110');
+  const [obPhotoUrl, setObPhotoUrl] = useState<string | undefined>(undefined);
   const [obProofFile, setObProofFile] = useState('');
+  const [obProofUrl, setObProofUrl] = useState<string | undefined>(undefined);
+  const [obUploading, setObUploading] = useState(false);
   const [postedRef, setPostedRef] = useState<string | null>(null);
 
   // Razorpay / Cashfree Membership Checkout Modal
@@ -60,8 +65,11 @@ export const AgencyDashboardPage: React.FC = () => {
   const [issuedInvoice, setIssuedInvoice] = useState<GstInvoice | null>(null);
 
   const activeAgency = useMemo(
-    () => agencies.find((a) => a.id === selectedAgencyId) || agencies[0],
-    [agencies, selectedAgencyId]
+    () =>
+      allAgencies.find((a) => a.id === (currentUser?.agencyId || selectedAgencyId)) ||
+      allAgencies.find((a) => a.id === selectedAgencyId) ||
+      agencies[0],
+    [allAgencies, agencies, currentUser, selectedAgencyId]
   );
 
   const allowedDistricts: DistrictId[] = useMemo(
@@ -120,6 +128,7 @@ export const AgencyDashboardPage: React.FC = () => {
       faith: obFaith,
       verified: false,
       verifiedBy: `Submitted by Verified Agency: ${activeAgency.name}`,
+      photoUrl: obPhotoUrl,
       portraitInitials: obName.trim().slice(0, 2).toUpperCase(),
       biography: `Submitted via authorized district partner ${activeAgency.name} on behalf of the ${obHouse.trim()} family.`,
       publicViewing: {
@@ -170,6 +179,7 @@ export const AgencyDashboardPage: React.FC = () => {
         },
         deathProofType: 'Hospital Death / Discharge Summary',
         deathProofFileName: obProofFile || 'family_signed_hospital_summary.pdf',
+        deathProofPreviewUrl: obProofUrl,
         deathProofUploaded: true,
         familyConsentToken: `CONSENT-${refId.slice(-4)}`,
         familyConsentContactName: `${obHouse.trim()} Family Contact`,
@@ -184,8 +194,10 @@ export const AgencyDashboardPage: React.FC = () => {
     setPostedRef(refId);
     setObName('');
     setObHouse('');
+    setObPhotoUrl(undefined);
     setObProofFile('');
-    showNotice(`Queued notice ${refId} under Layer 5 Approved Jurisdiction (${selectedDistObj.en}). Hidden until Super Admin approves.`);
+    setObProofUrl(undefined);
+    showNotice(`Queued notice ${refId} under Layer 5 Approved Jurisdiction (${selectedDistObj.en}). Hidden until verification desk approves.`);
   };
 
   const openCheckout = (plan: MembershipPlan) => {
@@ -224,25 +236,38 @@ export const AgencyDashboardPage: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-8">
       {/* Header */}
       <div className="pb-6 border-b border-slate-200/80 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8E6D2F]">
-            Agency & Event Company Portal · A01–A15
-          </p>
-          <h1 className="mt-1 font-serif text-3xl sm:text-5xl font-semibold text-[#1E293B]">
-            {activeAgency.name}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1 font-semibold text-[#15803D]">
-              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-              {activeAgency.verified ? 'Verified Agency ✓' : 'Verification Pending'}
-            </span>
-            <span className="text-slate-300">·</span>
-            <span className="text-slate-600">
-              Layer 5 Approved Districts:{' '}
-              <strong className="text-[#1E293B]">
-                {allowedDistricts.map((d) => getDistrictName(d, language)).join(', ')}
-              </strong>
-            </span>
+        <div className="flex items-start gap-4">
+          {activeAgency.logoUrl && (
+            <img
+              src={activeAgency.logoUrl}
+              alt={`${activeAgency.name} logo`}
+              className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 mt-1"
+            />
+          )}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#8E6D2F]">
+              Agency & Event Company Portal · A01–A15
+            </p>
+            <h1 className="mt-1 font-serif text-3xl sm:text-5xl font-semibold text-[#1E293B]">
+              {activeAgency.name}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span
+                className={`inline-flex items-center gap-1 font-semibold ${
+                  activeAgency.verified ? 'text-[#15803D]' : 'text-[#8E6D2F]'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                {activeAgency.verified ? 'Verified Agency ✓' : 'KYC Verification Pending'}
+              </span>
+              <span className="text-slate-300">·</span>
+              <span className="text-slate-600">
+                Layer 5 Approved Districts:{' '}
+                <strong className="text-[#1E293B]">
+                  {allowedDistricts.map((d) => getDistrictName(d, language)).join(', ')}
+                </strong>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -253,7 +278,7 @@ export const AgencyDashboardPage: React.FC = () => {
             onChange={(e) => setSelectedAgencyId(e.target.value)}
             className="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg"
           >
-            {agencies.map((ag) => (
+            {allAgencies.map((ag) => (
               <option key={ag.id} value={ag.id}>
                 {ag.name} ({ag.district})
               </option>
@@ -271,6 +296,12 @@ export const AgencyDashboardPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {activeAgency.approvalStatus === 'pending' && (
+        <div className="p-4 rounded-xl bg-[#F3EFE6] border border-[#B0893E]/40 text-xs sm:text-sm text-[#1E293B]">
+          <strong>KYC Verification In Review:</strong> Your agency profile and business proof document are synced with Firebase RTDB and queued for verification. Once approved, your listing will appear live on the Public Services Directory with the Verified Agency ✓ seal.
+        </div>
+      )}
 
       {/* Prominent 1-Click Live Availability Strip */}
       <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -663,25 +694,60 @@ export const AgencyDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Confidential Hospital / Ward Attestation Upload (Admin-Only)
-              </label>
-              <input
-                type="file"
-                accept="image/*,.pdf"
-                onChange={(e) => setObProofFile(e.target.files?.[0]?.name || '')}
-                className="block text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Deceased Portrait Photo (Cloudinary)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setObUploading(true);
+                    try {
+                      const res = await uploadToCloudinary(f);
+                      setObPhotoUrl(res.secure_url);
+                    } finally {
+                      setObUploading(false);
+                    }
+                  }}
+                  className="block text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Confidential Hospital / Ward Attestation Upload (Cloudinary)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setObProofFile(f.name);
+                    setObUploading(true);
+                    try {
+                      const res = await uploadToCloudinary(f);
+                      setObProofUrl(res.secure_url);
+                    } finally {
+                      setObUploading(false);
+                    }
+                  }}
+                  className="block text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white"
+                />
+              </div>
             </div>
 
             <button
               type="submit"
-              disabled={!isDistrictAllowed}
+              disabled={!isDistrictAllowed || obUploading}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1E293B] hover:bg-[#334155] rounded-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <FileCheck className="w-4 h-4" />
-              <span>Queue Family Obituary for Super Admin Approval</span>
+              <span>{obUploading ? 'Uploading Proof to Cloudinary...' : 'Queue Family Obituary for Verification'}</span>
             </button>
 
             {postedRef && (

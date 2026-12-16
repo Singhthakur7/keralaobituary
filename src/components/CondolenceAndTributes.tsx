@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, Square, Trash2, Volume2, Sparkles, BookOpen, Send, Leaf } from 'lucide-react';
+import { Mic, Square, Trash2, Volume2, Sparkles, BookOpen, Send, Leaf, ImagePlus } from 'lucide-react';
 import { Language, ObituaryRecord } from '../types/portal';
 import { usePortal } from '../context/PortalContext';
+import { uploadToCloudinary } from '../utils/cloudinary';
 import {
   CondolenceRelationship,
   CondolenceTone,
@@ -37,12 +38,20 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [audioDataUrl, setAudioDataUrl] = useState<string | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [voiceAuthor, setVoiceAuthor] = useState('');
   const [voiceLocation, setVoiceLocation] = useState('');
+  const [voiceUploading, setVoiceUploading] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+
+  // Photo / Video Tribute attachment state (Cloudinary)
+  const [tributeMediaUrl, setTributeMediaUrl] = useState<string | null>(null);
+  const [tributeMediaType, setTributeMediaType] = useState<'image' | 'video' | null>(null);
+  const [mediaUploadPct, setMediaUploadPct] = useState<number | null>(null);
+  const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     setAssistLang(language);
@@ -109,6 +118,22 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
     }
   };
 
+  const handleTributeMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMediaUploadError(null);
+    setMediaUploadPct(5);
+    try {
+      const res = await uploadToCloudinary(file, (pct) => setMediaUploadPct(pct));
+      setTributeMediaUrl(res.secure_url);
+      setTributeMediaType(res.resource_type === 'video' ? 'video' : 'image');
+      setMediaUploadPct(null);
+    } catch (err) {
+      setMediaUploadPct(null);
+      setMediaUploadError(err instanceof Error ? err.message : 'Media upload failed.');
+    }
+  };
+
   const handlePublishWritten = (e: React.FormEvent) => {
     e.preventDefault();
     if (!authorName.trim() || !message.trim()) return;
@@ -117,12 +142,16 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
       authorLocation: authorLocation.trim() || 'Kerala',
       relationship: tributeRel.trim() || 'Well-wisher',
       message: message.trim(),
-      type: 'written',
+      type: tributeMediaUrl ? 'media' : 'written',
+      mediaUrl: tributeMediaUrl || undefined,
+      mediaType: tributeMediaType || undefined,
     });
     setAuthorName('');
     setAuthorLocation('');
     setMessage('');
-    setSubmittedNotice('Your written condolence has been published to the memorial wall.');
+    setTributeMediaUrl(null);
+    setTributeMediaType(null);
+    setSubmittedNotice('Your condolence tribute has been published to the memorial wall.');
     setTimeout(() => setSubmittedNotice(null), 4000);
   };
 
@@ -142,6 +171,7 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
       recorder.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        setAudioBlob(blob);
         const reader = new FileReader();
         reader.onloadend = () => {
           if (typeof reader.result === 'string') {
@@ -156,6 +186,7 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
       setIsRecording(true);
       setRecordSeconds(0);
       setAudioDataUrl(null);
+      setAudioBlob(null);
       timerRef.current = window.setInterval(() => {
         setRecordSeconds((s) => s + 1);
       }, 1000);
@@ -175,25 +206,39 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
     setIsRecording(false);
   };
 
-  const handlePublishVoice = (e: React.FormEvent) => {
+  const handlePublishVoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!audioDataUrl || !voiceAuthor.trim()) return;
+    setVoiceUploading(true);
+    let cloudAudioUrl = audioDataUrl;
+    if (audioBlob) {
+      try {
+        const res = await uploadToCloudinary(audioBlob, undefined, `voice-tribute-${Date.now()}.webm`);
+        cloudAudioUrl = res.secure_url;
+      } catch {
+        // Keep data URL fallback if offline
+      }
+    }
     addTribute(obituary.id, {
       authorName: voiceAuthor.trim(),
       authorLocation: voiceLocation.trim() || 'Kerala',
       relationship: 'Voice Tribute',
       message: `Recorded a ${recordSeconds}s voice-note condolence for the family.`,
       type: 'audio',
-      audioDataUrl,
+      audioDataUrl: cloudAudioUrl,
       audioDurationSec: recordSeconds,
     });
+    setVoiceUploading(false);
     setAudioDataUrl(null);
+    setAudioBlob(null);
     setVoiceAuthor('');
     setVoiceLocation('');
     setRecordSeconds(0);
     setSubmittedNotice('Your voice-note tribute has been added to the memorial wall.');
     setTimeout(() => setSubmittedNotice(null), 4000);
   };
+
+  const visibleTributes = obituary.tributes.filter((tr) => tr.isApproved !== false);
 
   return (
     <div className="space-y-8">
@@ -383,9 +428,38 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
             />
           </div>
 
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-slate-200/80 space-y-2">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <ImagePlus className="w-4 h-4 text-[#B0893E]" />
+              <span>Attach Memorial Photo or Short Condolence Video (Optional)</span>
+            </label>
+            <input
+              type="file"
+              accept="image/*,video/*"
+              onChange={handleTributeMediaUpload}
+              className="block w-full text-xs text-slate-600 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white"
+            />
+            {mediaUploadPct !== null && (
+              <p className="text-[11px] font-semibold text-[#8E6D2F]">
+                Uploading media: {mediaUploadPct}%
+              </p>
+            )}
+            {mediaUploadError && <p className="text-[11px] text-red-700">{mediaUploadError}</p>}
+            {tributeMediaUrl && (
+              <div className="pt-1">
+                {tributeMediaType === 'video' ? (
+                  <video controls src={tributeMediaUrl} className="max-h-36 rounded-lg border border-slate-200" />
+                ) : (
+                  <img src={tributeMediaUrl} alt="Tribute attachment" className="max-h-32 rounded-lg border border-slate-200" />
+                )}
+              </div>
+            )}
+          </div>
+
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1E293B] hover:bg-[#334155] rounded-lg transition-colors cursor-pointer"
+            disabled={mediaUploadPct !== null}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1E293B] hover:bg-[#334155] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
             <span>{t.profile.postTribute}</span>
@@ -488,11 +562,11 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
 
           <button
             type="submit"
-            disabled={!audioDataUrl || !voiceAuthor.trim()}
+            disabled={!audioDataUrl || !voiceAuthor.trim() || voiceUploading}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#B0893E] hover:bg-[#8E6D2F] rounded-lg transition-colors cursor-pointer disabled:opacity-45"
           >
             <Volume2 className="w-4 h-4" />
-            <span>{t.profile.saveVoiceTribute}</span>
+            <span>{voiceUploading ? 'Uploading Audio...' : t.profile.saveVoiceTribute}</span>
           </button>
         </form>
       </div>
@@ -504,17 +578,17 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
             {t.profile.tributeWallTitle}
           </h3>
           <span className="text-xs font-semibold text-slate-500 tabular-nums">
-            {obituary.tributes.length} entries
+            {visibleTributes.length} entries
           </span>
         </div>
 
-        {obituary.tributes.length === 0 ? (
+        {visibleTributes.length === 0 ? (
           <p className="py-8 text-sm text-slate-500 text-center">
             Be the first to offer a written condolence or voice tribute for the family.
           </p>
         ) : (
           <div className="divide-y divide-slate-100">
-            {obituary.tributes.map((tr) => (
+            {visibleTributes.map((tr) => (
               <article key={tr.id} className="py-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-x-2 text-sm">
@@ -548,6 +622,16 @@ export const CondolenceAndTributes: React.FC<CondolenceAndTributesProps> = ({ ob
                 {tr.type === 'audio' && tr.audioDataUrl && (
                   <div className="pt-1 max-w-md">
                     <audio controls src={tr.audioDataUrl} className="w-full h-10" />
+                  </div>
+                )}
+
+                {tr.mediaUrl && tr.type !== 'audio' && (
+                  <div className="pt-2 max-w-md">
+                    {tr.mediaType === 'video' ? (
+                      <video controls src={tr.mediaUrl} className="w-full max-h-64 rounded-lg border border-slate-200" />
+                    ) : (
+                      <img src={tr.mediaUrl} alt={`Tribute by ${tr.authorName}`} className="max-h-64 rounded-lg border border-slate-200 object-cover" />
+                    )}
                   </div>
                 )}
               </article>

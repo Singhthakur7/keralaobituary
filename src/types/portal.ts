@@ -43,9 +43,12 @@ export interface TributeEntry {
   relationship: string;
   message: string;
   createdAt: string;
-  type: 'written' | 'audio' | 'green_memorial';
+  type: 'written' | 'audio' | 'green_memorial' | 'media';
   audioDataUrl?: string;
   audioDurationSec?: number;
+  mediaUrl?: string;
+  mediaType?: 'image' | 'video';
+  isApproved?: boolean;
   greenMemorialType?: 'tree' | 'annadanam';
   certificateId?: string;
 }
@@ -84,6 +87,9 @@ export interface ObituaryRecord {
   faith: FaithTradition;
   verified: boolean;
   verifiedBy: string;
+  isPublished?: boolean;
+  posterUrl?: string;
+  qrPlaqueId?: string;
   organDonorHonor?: boolean;
   eyeDonorHonor?: boolean;
   photoUrl?: string;
@@ -112,6 +118,7 @@ export interface ObituaryRecord {
   submittedByRole?: UserRole;
   submittedByAgencyId?: string;
   submittedByUserId?: string;
+  createdAt?: string;
   verification?: VerificationPacket;
 }
 
@@ -123,8 +130,11 @@ export interface DemoUser {
   name: string;
   email: string;
   phone: string;
+  password?: string;
+  location?: string;
   agencyId?: string;
   district?: DistrictId;
+  createdAt?: string;
 }
 
 export type KycIdType = 'Masked Aadhaar' | 'Driving License' | 'Voter ID';
@@ -201,6 +211,41 @@ export interface FuneralAgency {
   ownerName?: string;
   activePlanId?: string;
   planExpiresAt?: string;
+  // Prompt 3 Firebase + Cloudinary agency auth & document URLs
+  email?: string;
+  password?: string;
+  companyType?: string;
+  logoUrl?: string;
+  proofDocUrl?: string;
+  servicePackages?: string;
+  membershipTier?: string;
+  trialActive?: boolean;
+  createdAt?: string;
+}
+
+export interface SiteMediaItem {
+  key: string;
+  label: string;
+  sectionTag: 'hero' | 'obituary_memorial' | 'gallery' | 'banner' | 'service';
+  url: string;
+  defaultUrl: string;
+  mediaType: 'image' | 'video';
+  linkedObituaryId?: string;
+  caption?: string;
+  updatedAt: string;
+}
+
+export interface AdminConfig {
+  username: string;
+  password: string;
+  helplinePhone: string;
+  nriHelplinePhone: string;
+  maintenanceBanner?: string;
+  singleDistrictPriceInr: number;
+  combo5DistrictPriceInr: number;
+  allKeralaPriceInr: number;
+  trialMonths: number;
+  updatedAt: string;
 }
 
 export interface ServiceBooking {

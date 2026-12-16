@@ -26,6 +26,7 @@ import {
   KycIdType,
   ObituaryRecord,
 } from '../types/portal';
+import { dataUrlToFile, uploadToCloudinary } from '../utils/cloudinary';
 
 type WizardStep = 'A' | 'B' | 'C' | 'D' | 'E';
 
@@ -132,6 +133,10 @@ export const SubmitObituaryWizardPage: React.FC = () => {
   const [deathProofFileName, setDeathProofFileName] = useState('');
   const [deathProofPreviewUrl, setDeathProofPreviewUrl] = useState<string | undefined>(undefined);
 
+  // Cloudinary upload progress & status
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number | null>>({});
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   // Step E: Submitted Result
   const [submittedRecord, setSubmittedRecord] = useState<ObituaryRecord | null>(null);
   const [copiedConsent, setCopiedConsent] = useState(false);
@@ -222,7 +227,7 @@ export const SubmitObituaryWizardPage: React.FC = () => {
     }
   };
 
-  const captureSelfieFromVideo = () => {
+  const captureSelfieFromVideo = async () => {
     const video = videoRef.current;
     if (!video) return;
     const canvas = document.createElement('canvas');
@@ -231,42 +236,100 @@ export const SubmitObituaryWizardPage: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    setLiveSelfieDataUrl(canvas.toDataURL('image/jpeg', 0.85));
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    setLiveSelfieDataUrl(dataUrl);
     stopCamera();
+    setUploadError(null);
+    try {
+      setUploadProgress((p) => ({ ...p, selfie: 10 }));
+      const file = dataUrlToFile(dataUrl, `live-selfie-${Date.now()}.jpg`);
+      const res = await uploadToCloudinary(file, (pct) =>
+        setUploadProgress((p) => ({ ...p, selfie: pct }))
+      );
+      setLiveSelfieDataUrl(res.secure_url);
+      setUploadProgress((p) => ({ ...p, selfie: null }));
+    } catch (err) {
+      setUploadProgress((p) => ({ ...p, selfie: null }));
+      setUploadError(err instanceof Error ? err.message : 'Cloudinary selfie upload failed (kept local copy).');
+    }
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await readFileAsDataUrl(file);
-    setPhotoDataUrl(url);
+    setUploadError(null);
+    const localUrl = await readFileAsDataUrl(file);
+    setPhotoDataUrl(localUrl);
+    try {
+      setUploadProgress((p) => ({ ...p, portrait: 10 }));
+      const res = await uploadToCloudinary(file, (pct) =>
+        setUploadProgress((p) => ({ ...p, portrait: pct }))
+      );
+      setPhotoDataUrl(res.secure_url);
+      setUploadProgress((p) => ({ ...p, portrait: null }));
+    } catch (err) {
+      setUploadProgress((p) => ({ ...p, portrait: null }));
+      setUploadError(err instanceof Error ? err.message : 'Photo upload failed.');
+    }
   };
 
   const handleKycDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadError(null);
     setKycDocFileName(file.name);
     if (file.type.startsWith('image/')) {
       setKycDocPreviewUrl(await readFileAsDataUrl(file));
-    } else {
-      setKycDocPreviewUrl(undefined);
+    }
+    try {
+      setUploadProgress((p) => ({ ...p, kyc: 10 }));
+      const res = await uploadToCloudinary(file, (pct) =>
+        setUploadProgress((p) => ({ ...p, kyc: pct }))
+      );
+      setKycDocPreviewUrl(res.secure_url);
+      setUploadProgress((p) => ({ ...p, kyc: null }));
+    } catch (err) {
+      setUploadProgress((p) => ({ ...p, kyc: null }));
+      setUploadError(err instanceof Error ? err.message : 'KYC document upload failed.');
     }
   };
 
   const handleSelfieFileFallback = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadError(null);
     setLiveSelfieDataUrl(await readFileAsDataUrl(file));
+    try {
+      setUploadProgress((p) => ({ ...p, selfie: 10 }));
+      const res = await uploadToCloudinary(file, (pct) =>
+        setUploadProgress((p) => ({ ...p, selfie: pct }))
+      );
+      setLiveSelfieDataUrl(res.secure_url);
+      setUploadProgress((p) => ({ ...p, selfie: null }));
+    } catch (err) {
+      setUploadProgress((p) => ({ ...p, selfie: null }));
+      setUploadError(err instanceof Error ? err.message : 'Selfie upload failed.');
+    }
   };
 
   const handleDeathProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadError(null);
     setDeathProofFileName(file.name);
     if (file.type.startsWith('image/')) {
       setDeathProofPreviewUrl(await readFileAsDataUrl(file));
-    } else {
-      setDeathProofPreviewUrl(undefined);
+    }
+    try {
+      setUploadProgress((p) => ({ ...p, deathProof: 10 }));
+      const res = await uploadToCloudinary(file, (pct) =>
+        setUploadProgress((p) => ({ ...p, deathProof: pct }))
+      );
+      setDeathProofPreviewUrl(res.secure_url);
+      setUploadProgress((p) => ({ ...p, deathProof: null }));
+    } catch (err) {
+      setUploadProgress((p) => ({ ...p, deathProof: null }));
+      setUploadError(err instanceof Error ? err.message : 'Death proof upload failed.');
     }
   };
 
@@ -491,6 +554,12 @@ export const SubmitObituaryWizardPage: React.FC = () => {
         </div>
       )}
 
+      {uploadError && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-medium text-amber-900">
+          {uploadError}
+        </div>
+      )}
+
       {/* SUBMITTED CONFIRMATION (Layer 4 Family Consent & Queue) */}
       {submittedRecord ? (
         <section className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-10 space-y-6">
@@ -582,10 +651,10 @@ export const SubmitObituaryWizardPage: React.FC = () => {
               Open 7-Layer Verification Tracker →
             </Link>
             <Link
-              to="/login"
+              to="/account"
               className="text-xs font-semibold text-[#8E6D2F] hover:text-[#1E293B] underline underline-offset-4"
             >
-              Sign in as Super Admin to review & approve →
+              Manage in Family Memorial Account →
             </Link>
           </div>
         </section>
@@ -622,6 +691,11 @@ export const SubmitObituaryWizardPage: React.FC = () => {
                     onChange={handlePhotoUpload}
                     className="block text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white file:text-[#1E293B] hover:file:border-[#B0893E]"
                   />
+                  {typeof uploadProgress.portrait === 'number' && (
+                    <p className="text-[11px] font-semibold text-[#8E6D2F]">
+                      Uploading portrait to Cloudinary: {uploadProgress.portrait}%
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1039,6 +1113,12 @@ export const SubmitObituaryWizardPage: React.FC = () => {
                   </span>
                 </div>
 
+                {typeof uploadProgress.kyc === 'number' && (
+                  <p className="text-xs font-semibold text-[#8E6D2F]">
+                    Encrypting & uploading KYC ID: {uploadProgress.kyc}%
+                  </p>
+                )}
+
                 {kycDocFileName && (
                   <p className="text-xs font-medium text-[#15803D] flex items-center gap-1.5">
                     <Check className="w-4 h-4" />
@@ -1374,13 +1454,19 @@ export const SubmitObituaryWizardPage: React.FC = () => {
                 </div>
               </div>
 
+              {typeof uploadProgress.deathProof === 'number' && (
+                <p className="text-xs font-semibold text-[#8E6D2F]">
+                  Uploading confidential proof: {uploadProgress.deathProof}%
+                </p>
+              )}
+
               {deathProofFileName && (
                 <div className="p-4 rounded-xl bg-[#FAF9F6] border border-[#15803D]/40 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2.5 text-xs font-semibold text-[#15803D]">
                     <FileText className="w-4 h-4" />
                     <span>Confidential Document Attached: {deathProofFileName}</span>
                   </div>
-                  <span className="text-[11px] font-medium text-slate-500">Locked for Admin Desk</span>
+                  <span className="text-[11px] font-medium text-slate-500">Locked for Verification Desk</span>
                 </div>
               )}
             </div>

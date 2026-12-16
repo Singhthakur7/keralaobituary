@@ -34,7 +34,7 @@ const BASE_TARIFFS: Record<NewspaperAdRequest['newspaper'], number> = {
 };
 
 export const NriEmergencyPage: React.FC = () => {
-  const { obituaries, language, t, addNriRequest, addNewspaperAd } = usePortal();
+  const { obituaries, adminConfig, language, t, addNriRequest, addNewspaperAd } = usePortal();
 
   // NRI Emergency Coordination Form state
   const [callerName, setCallerName] = useState('');
@@ -140,18 +140,18 @@ export const NriEmergencyPage: React.FC = () => {
 
           <div className="space-y-3 pt-4 border-t border-slate-700/80 text-sm">
             <a
-              href="tel:+914812560108"
+              href={`tel:${adminConfig.helplinePhone.replace(/\s+/g, '')}`}
               className="flex items-center justify-between p-3.5 rounded-xl bg-white/10 hover:bg-white/15 transition-colors"
             >
               <span className="flex items-center gap-2.5 font-medium">
                 <Phone className="w-4 h-4 text-[#E5C88B]" />
                 <span>24x7 Kerala Emergency Line</span>
               </span>
-              <span className="font-semibold tabular-nums">+91 481 256 0108</span>
+              <span className="font-semibold tabular-nums">{adminConfig.helplinePhone}</span>
             </a>
 
             <a
-              href="https://wa.me/919447124411"
+              href={`https://wa.me/${adminConfig.nriHelplinePhone.replace(/[^0-9]/g, '')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-between p-3.5 rounded-xl bg-white/10 hover:bg-white/15 transition-colors"
@@ -160,7 +160,7 @@ export const NriEmergencyPage: React.FC = () => {
                 <Globe2 className="w-4 h-4 text-[#E5C88B]" />
                 <span>International NRI WhatsApp</span>
               </span>
-              <span className="font-semibold tabular-nums">+91 94471 24411</span>
+              <span className="font-semibold tabular-nums">{adminConfig.nriHelplinePhone}</span>
             </a>
           </div>
         </section>

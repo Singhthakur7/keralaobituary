@@ -92,10 +92,10 @@ export const FamilyConsentPage: React.FC = () => {
                 View 7-Layer Tracker
               </Link>
               <Link
-                to="/login"
+                to="/account"
                 className="px-4 py-2 text-xs font-semibold text-[#1E293B] border border-slate-300 rounded-lg"
               >
-                Proceed to Super Admin Review
+                My Family Account
               </Link>
             </div>
           </div>
